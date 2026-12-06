@@ -2,12 +2,12 @@
 
 Python implementation of the method described in:
 
-> [Author(s)]. *CRPS-Optimal Binning for Conformal Regression*. [arXiv preprint, 2026.]
+> Paolo Toccaceli. *CRPS-Optimal Binning for Univariate Conformal Regression*. Proceedings of the Fifteenth Symposium on Conformal and Probabilistic Prediction with Applications (COPA 2026), PMLR 329:249–278, 2026. [[PMLR]](https://proceedings.mlr.press/v329/toccaceli26a.html) [[arXiv:2603.22000]](https://arxiv.org/abs/2603.22000)
 
 Given training data $(x_i, y_i)$, we sort by $x$, partition the observations into $K$ contiguous bins, and use the within-bin empirical CDF as the predictive distribution. The three main contributions are:
 
 1. **Optimal binning**: bin boundaries are chosen to minimise the total leave-one-out CRPS via dynamic programming in $O(n^2 K)$ time.
-2. **Cross-validated K selection**: the number of bins $K$ is selected by test CRPS on a held-out split; within-sample LOO-CRPS is gameable and must not be used for model selection.
+2. **Cross-validated K selection**: the number of bins $K$ is selected by cross-validation of test CRPS (`select_K_cv`, 5 interleaved folds by default), which gives a U-shaped criterion with a well-defined minimum; within-sample LOO-CRPS suffers from in-sample optimism and is not used for model selection.
 3. **Conformal prediction**: the bin ECDF is wrapped in a full conformal predictor (CRPS as nonconformity score) to obtain finite-sample coverage guarantees.
 
 ## Installation
@@ -99,4 +99,21 @@ pip install pytest && pytest
 ```bash
 uv run python -m experiments.fair_comparison   # Table 1–2: coverage and width
 uv run python save_figures.py                  # All figures in figures/
+```
+
+## Citation
+
+```bibtex
+@InProceedings{pmlr-v329-toccaceli26a,
+  title     = {CRPS-Optimal Binning for Univariate Conformal Regression},
+  author    = {Toccaceli, Paolo},
+  booktitle = {Proceedings of the Fifteenth Symposium on Conformal and Probabilistic Prediction with Applications},
+  pages     = {249--278},
+  year      = {2026},
+  editor    = {Ahlberg, Ernst and Johansson, Ulf and Bostr{\"o}m, Henrik and Carlevaro, Alberto and Hallberg Szabadv{\'a}ry, Johan and Carlsson, Lars},
+  volume    = {329},
+  series    = {Proceedings of Machine Learning Research},
+  publisher = {PMLR},
+  url       = {https://proceedings.mlr.press/v329/toccaceli26a.html}
+}
 ```
