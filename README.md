@@ -117,3 +117,7 @@ uv run python save_figures.py                  # All figures in figures/
   url       = {https://proceedings.mlr.press/v329/toccaceli26a.html}
 }
 ```
+
+## License
+
+The code is released under the [MIT License](LICENSE).
