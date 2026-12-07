@@ -56,7 +56,7 @@ Pass `K=k` to `fit()` to fix the number of bins and bypass cross-validation.
 | `src/crpsconfreg/selection.py` | CRPS scoring, CV K selection |
 | `src/crpsconfreg/conformal.py` | Conformal p-values (vectorised), prediction intervals |
 | `src/crpsconfreg/predictor.py` | `BinningPredictor` high-level class |
-| `tests/` | 61 pytest tests |
+| `tests/` | 63 pytest tests |
 | `experiments/` | Scripts reproducing all numerical results in the paper |
 | `save_figures.py` | Reproduces all figures in `figures/` as PDFs |
 | `figures/` | Pre-generated PDF figures |

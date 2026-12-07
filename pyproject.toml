@@ -1,6 +1,6 @@
 [project]
 name = "crpsconfreg"
-version = "0.2.1"
+version = "0.2.2"
 description = "Optimal binning and conformal prediction for regression"
 readme = "README.md"
 license = "MIT"
