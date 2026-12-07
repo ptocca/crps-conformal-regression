@@ -62,20 +62,20 @@ export function plotKSelect(result: ComputeResult, elId: string): void {
     ],
     annotations: [
       {
-        text: '<b>Within-sample LOO-CRPS</b><br>(gameable by DP)',
+        text: '<b>Within-sample LOO-CRPS</b><br>(subject to in-sample optimism)',
         xref: 'x domain', yref: 'y domain',
-        x: 0.5, y: 1.05, xanchor: 'center', yanchor: 'bottom',
-        showarrow: false, font: { size: 12 },
+        x: 0.5, y: 1.08, xanchor: 'center', yanchor: 'bottom',
+        showarrow: false, font: { size: 11 },
       },
       {
-        text: '<b>Cross-validated test CRPS</b><br>(U-shaped — use this for K selection)',
+        text: '<b>Cross-validated test CRPS</b><br>(U-shaped — use for K selection)',
         xref: 'x2 domain', yref: 'y2 domain',
-        x: 0.5, y: 1.05, xanchor: 'center', yanchor: 'bottom',
-        showarrow: false, font: { size: 12 },
+        x: 0.5, y: 1.08, xanchor: 'center', yanchor: 'bottom',
+        showarrow: false, font: { size: 11 },
       },
     ],
-    margin: { t: 60, l: 55, r: 20, b: 50 },
-    legend: { orientation: 'h', x: 0.75, y: -0.12 },
+    margin: { t: 85, l: 55, r: 20, b: 65 },
+    legend: { orientation: 'h', x: 0.75, y: -0.18, yanchor: 'top' },
   };
 
   Plotly.react(elId, [traceLeft, traceRight, kstarMarker], layout, { responsive: true });

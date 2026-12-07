@@ -1,8 +1,18 @@
+# Python-generated files
 __pycache__/
 *.py[cod]
-*.egg-info/
+build/
 dist/
-.venv/
+wheels/
+*.egg-info/
 *.egg
 .pytest_cache/
+
+# Virtual environments
+.venv/
+
+# Node (demo-js)
 node_modules/
+
+# Secrets
+pypi-token.txt

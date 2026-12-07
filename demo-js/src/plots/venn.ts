@@ -115,10 +115,10 @@ export function plotVenn(result: ComputeResult, elId: string): void {
       xref: `x${ax} domain` as any,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       yref: `y${ax} domain` as any,
-      x: 0.5, y: 1.05,
+      x: 0.5, y: 1.06,
       xanchor: 'center', yanchor: 'bottom',
       showarrow: false,
-      font: { size: 11 },
+      font: { size: 10 },
     });
   }
 
@@ -143,11 +143,11 @@ export function plotVenn(result: ComputeResult, elId: string): void {
   const layout: Partial<Plotly.Layout> = {
     ...layoutAxes,
     annotations,
-    margin: { t: 40, l: 55, r: 20, b: 60 },
+    margin: { t: 65, l: 55, r: 20, b: 70 },
     legend: {
       orientation: 'h',
       x: 0.5, xanchor: 'center',
-      y: -0.12,
+      y: -0.18, yanchor: 'top',
       bgcolor: 'rgba(255,255,255,0.85)',
       bordercolor: '#ddd',
       borderwidth: 1,

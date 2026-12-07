@@ -1,7 +1,7 @@
 import Plotly from 'plotly.js-dist-min';
 import type { ComputeResult } from '../worker/protocol';
 import { RNG } from '../rng';
-import { conformalPvalueGrid } from '../algorithms/conformal';
+import { conformalPvalueGrid, conformalKNNPvalueGrid } from '../algorithms/conformal';
 
 function binIndex(xq: number, edges: number[], K: number): number {
   let idx = 0;
@@ -19,7 +19,10 @@ export function plotCoverage(
   xHi: number,
   seed: number
 ): void {
-  const { breakpoints: bp, edges, K, epsilon } = result;
+  const { breakpoints: bp, edges, K, epsilon, scoreType, knn } = result;
+  const pvGrid = scoreType === 'knn'
+    ? (yBin: number[], yh: number[]) => conformalKNNPvalueGrid(yBin, yh, knn)
+    : conformalPvalueGrid;
 
   const nTest = 1000;
   const rng = new RNG(seed + 999);
@@ -36,7 +39,7 @@ export function plotCoverage(
   for (let i = 0; i < nTest; i++) {
     const k = binIndex(xTe[i], edges, K);
     const yBin = result.y.slice(bp[k], bp[k + 1]);
-    const pv = conformalPvalueGrid(yBin, [yTe[i]]);
+    const pv = pvGrid(yBin, [yTe[i]]);
     pvals.push(pv[0]);
   }
 
@@ -108,22 +111,22 @@ export function plotCoverage(
 
   const layout: Partial<Plotly.Layout> = {
     grid: { rows: 1, columns: 2, pattern: 'independent' },
-    xaxis: { title: 'p(y*)', range: [0, 1], domain: [0, 0.47] },
-    yaxis: { title: 'Density', domain: [0, 1] },
-    xaxis2: { title: 'ε', domain: [0.53, 1] },
+    xaxis:  { title: 'p(y*)', range: [0, 1], domain: [0, 0.44] },
+    yaxis:  { title: 'Density', domain: [0, 1] },
+    xaxis2: { title: 'ε', domain: [0.58, 1] },
     yaxis2: { title: 'Coverage', range: [0, 1] },
     annotations: [
       {
         text: `<b>P-value distribution on test set (n = ${nTest})</b>`,
         xref: 'x domain', yref: 'y domain',
-        x: 0.5, y: 1.05, xanchor: 'center', yanchor: 'bottom',
-        showarrow: false, font: { size: 12 },
+        x: 0.5, y: 1.08, xanchor: 'center', yanchor: 'bottom',
+        showarrow: false, font: { size: 11 },
       },
       {
-        text: `<b>Empirical coverage = ${(empCovAtEps * 100).toFixed(1)}%</b><br>(target ≥ ${Math.round(100 * (1 - epsilon))}%,  ε = ${epsilon.toFixed(2)})`,
+        text: `<b>Empirical coverage = ${(empCovAtEps * 100).toFixed(1)}%</b><br>target ≥ ${Math.round(100 * (1 - epsilon))}%,  ε = ${epsilon.toFixed(2)}`,
         xref: 'x2 domain', yref: 'y2 domain',
-        x: 0.5, y: 1.05, xanchor: 'center', yanchor: 'bottom',
-        showarrow: false, font: { size: 12 },
+        x: 0.5, y: 1.08, xanchor: 'center', yanchor: 'bottom',
+        showarrow: false, font: { size: 11 },
       },
     ],
     shapes: [
@@ -135,8 +138,8 @@ export function plotCoverage(
         line: { color: '#888', width: 1, dash: 'dot' },
       },
     ],
-    margin: { t: 60, l: 55, r: 20, b: 50 },
-    legend: { orientation: 'h', x: 0.5, y: -0.12, xanchor: 'center' },
+    margin: { t: 85, l: 55, r: 20, b: 65 },
+    legend: { orientation: 'h', x: 0.5, y: -0.18, xanchor: 'center', yanchor: 'top' },
     bargap: 0,
   };
 

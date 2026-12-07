@@ -1,9 +1,18 @@
+export type ScoreType = 'crps' | 'knn';
+
 export interface RunParams {
   x: number[];
   y: number[];
   Kmax: number;
   epsilon: number;
   seed: number;
+  scoreType: ScoreType;
+  /** k for k-NN score (ignored when scoreType === 'crps') */
+  knn: number;
+  /** maximum k to evaluate during CV */
+  knnMax: number;
+  /** if true, override knn with the CV-selected k* */
+  knnAuto: boolean;
 }
 
 export interface BinData {
@@ -15,8 +24,8 @@ export interface BinData {
   size: number;
   /** CSS color string */
   color: string;
-  /** conformal interval [lo, hi] */
-  interval: [number, number];
+  /** conformal prediction set as array of [lo, hi] segments (may be non-contiguous for 1-NN) */
+  intervals: [number, number][];
 }
 
 export interface ComputeResult {
@@ -34,6 +43,25 @@ export interface ComputeResult {
   Kstar: number;
   bins: BinData[];
   epsilon: number;
+  scoreType: ScoreType;
+  /** Effective k used for k-NN intervals (1 when scoreType === 'crps') */
+  knn: number;
+  /** CV-selected k* (populated when scoreType === 'knn') */
+  knnStar: number;
+  /** Average prediction set length per k = 1…knnMax */
+  knnLengthPerK: number[];
+  /** Empirical coverage per k = 1…knnMax */
+  knnCovPerK: number[];
+  /** CRPS baseline avg length on the same split (populated when scoreType === 'knn') */
+  crpsAvgLength: number;
+  /** CRPS baseline empirical coverage on the same split */
+  crpsCoverage: number;
+  /** Target coverage grid (1−ε from 0.50 to 0.99) for length curves */
+  covGrid: number[];
+  /** Avg prediction set length for k-NN (k=knnStar) at each target coverage */
+  knnLengthCurve: number[];
+  /** Avg prediction set length for CRPS at each target coverage */
+  crpsLengthCurve: number[];
 }
 
 export type WorkerMessage =

@@ -71,7 +71,7 @@ export function plotPartition(result: ComputeResult, elId: string): void {
     yaxis: { title: 'y' },
     shapes,
     annotations,
-    margin: { t: 50, l: 55, r: 20, b: 50 },
+    margin: { t: 55, l: 55, r: 20, b: 55 },
     showlegend: false,
   };
 

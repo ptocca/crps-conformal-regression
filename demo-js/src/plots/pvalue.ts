@@ -1,9 +1,9 @@
 import Plotly from 'plotly.js-dist-min';
 import type { ComputeResult } from '../worker/protocol';
-import { conformalPvalueGrid } from '../algorithms/conformal';
+import { conformalPvalueGrid, conformalKNNPvalueGrid } from '../algorithms/conformal';
 
 export function plotPvalue(result: ComputeResult, elId: string): void {
-  const { bins, epsilon } = result;
+  const { bins, epsilon, scoreType } = result;
   const K = bins.length;
 
   const ncols = Math.min(K, 4);
@@ -38,7 +38,9 @@ export function plotPvalue(result: ComputeResult, elId: string): void {
     const yaxisKey = `y${ax}` as Plotly.ScatterData['yaxis'];
 
     const bin = bins[k];
-    const pvals = conformalPvalueGrid(bin.yBin, yGrid);
+    const pvals = scoreType === 'knn'
+      ? conformalKNNPvalueGrid(bin.yBin, yGrid, result.knn)
+      : conformalPvalueGrid(bin.yBin, yGrid);
     const color = bin.color;
 
     // p-value curve
@@ -53,28 +55,31 @@ export function plotPvalue(result: ComputeResult, elId: string): void {
       yaxis: yaxisKey,
     });
 
-    // Prediction set fill (p > epsilon)
-    const fillX: number[] = [];
-    const fillY: number[] = [];
-    for (let i = 0; i < nGrid; i++) {
-      if (pvals[i] > epsilon) {
-        fillX.push(yGrid[i]);
-        fillY.push(pvals[i]);
+    // Prediction set fill (p > epsilon): split into contiguous segments
+    // to avoid erroneous fill spanning gaps in non-contiguous sets (e.g. 1-NN)
+    let segX: number[] = [];
+    let segY: number[] = [];
+    for (let i = 0; i <= nGrid; i++) {
+      const above = i < nGrid && pvals[i] > epsilon;
+      if (above) {
+        segX.push(yGrid[i]);
+        segY.push(pvals[i]);
+      } else if (segX.length > 0) {
+        traces.push({
+          x: segX,
+          y: segY,
+          mode: 'lines',
+          fill: 'tozeroy',
+          fillcolor: color + '44',
+          line: { width: 0, color },
+          name: 'Prediction set',
+          showlegend: false,
+          xaxis: xaxisKey,
+          yaxis: yaxisKey,
+        });
+        segX = [];
+        segY = [];
       }
-    }
-    if (fillX.length > 0) {
-      traces.push({
-        x: fillX,
-        y: fillY,
-        mode: 'lines',
-        fill: 'tozeroy',
-        fillcolor: color + '44',
-        line: { width: 0, color },
-        name: 'Prediction set',
-        showlegend: false,
-        xaxis: xaxisKey,
-        yaxis: yaxisKey,
-      });
     }
 
     // epsilon line (horizontal)
@@ -94,10 +99,10 @@ export function plotPvalue(result: ComputeResult, elId: string): void {
       xref: `x${ax} domain` as any,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       yref: `y${ax} domain` as any,
-      x: 0.5, y: 1.04,
+      x: 0.5, y: 1.06,
       xanchor: 'center', yanchor: 'bottom',
       showarrow: false,
-      font: { size: 10 },
+      font: { size: 9 },
     });
   }
 
@@ -112,11 +117,11 @@ export function plotPvalue(result: ComputeResult, elId: string): void {
     const ax = panelIdx === 1 ? '' : `${panelIdx}`;
     const xDomain: [number, number] = [col * colW + 0.02, (col + 1) * colW - 0.02];
     const yDomain: [number, number] = [
-      (nrows - row - 1) * rowH + 0.04,
-      (nrows - row) * rowH - 0.06,
+      (nrows - row - 1) * rowH + 0.05,
+      (nrows - row) * rowH - 0.08,
     ];
-    layoutAxes[`xaxis${ax}`] = { title: 'yₕ', domain: xDomain, range: [yhMin, yhMax] };
-    layoutAxes[`yaxis${ax}`] = { title: col === 0 ? 'p-value' : '', domain: yDomain, range: [-0.02, 1.05] };
+    layoutAxes[`xaxis${ax}`] = { title: { text: 'yₕ', font: { size: 11 } }, domain: xDomain, range: [yhMin, yhMax] };
+    layoutAxes[`yaxis${ax}`] = { title: col === 0 ? { text: 'p-value', font: { size: 11 } } : '', domain: yDomain, range: [-0.02, 1.05] };
   }
 
   // Hide empty panels
@@ -127,11 +132,12 @@ export function plotPvalue(result: ComputeResult, elId: string): void {
     layoutAxes[`yaxis${ax}`] = { visible: false };
   }
 
+  const scoreLabel = scoreType === 'knn' ? `${result.knn}-NN` : 'CRPS';
   const layout: Partial<Plotly.Layout> = {
-    title: { text: `Conformal p-value curves by bin  [ε = ${epsilon.toFixed(2)}]`, font: { size: 13 } },
+    title: { text: `Conformal p-value curves  [ε = ${epsilon.toFixed(2)},  ${scoreLabel} score]`, font: { size: 13 } },
     ...layoutAxes,
     annotations,
-    margin: { t: 60, l: 55, r: 20, b: 50 },
+    margin: { t: 75, l: 55, r: 20, b: 55 },
   } as Partial<Plotly.Layout>;
 
   Plotly.react(elId, traces, layout, { responsive: true });

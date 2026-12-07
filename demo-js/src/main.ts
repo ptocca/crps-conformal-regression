@@ -1,13 +1,14 @@
 import Plotly from 'plotly.js-dist-min';
 import { PRESETS, makeDgpFn, makeQuantileFn, parseEditorCode } from './presets';
 import { RNG } from './rng';
-import type { RunParams, WorkerMessage, ComputeResult } from './worker/protocol';
+import type { RunParams, WorkerMessage, ComputeResult, ScoreType } from './worker/protocol';
 import { plotKSelect } from './plots/kselect';
 import { plotPartition } from './plots/partition';
 import { plotVenn } from './plots/venn';
 import { plotPvalue } from './plots/pvalue';
 import { plotFan } from './plots/fan';
 import { plotCoverage } from './plots/coverage';
+import { plotKnnSelect } from './plots/knnselect';
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const presetSelect = document.getElementById('preset-select') as HTMLSelectElement;
@@ -21,6 +22,13 @@ const kmaxVal = document.getElementById('kmax-val') as HTMLSpanElement;
 const epsSlider = document.getElementById('eps-slider') as HTMLInputElement;
 const epsVal = document.getElementById('eps-val') as HTMLSpanElement;
 const seedInput = document.getElementById('seed-input') as HTMLInputElement;
+const scoreSelect = document.getElementById('score-select') as HTMLSelectElement;
+const knnSection = document.getElementById('knn-section') as HTMLDivElement;
+const knnSlider = document.getElementById('knn-slider') as HTMLInputElement;
+const knnVal = document.getElementById('knn-val') as HTMLSpanElement;
+const knnmaxSlider = document.getElementById('knnmax-slider') as HTMLInputElement;
+const knnmaxVal = document.getElementById('knnmax-val') as HTMLSpanElement;
+const knnAuto = document.getElementById('knn-auto') as HTMLInputElement;
 const runBtn = document.getElementById('run-btn') as HTMLButtonElement;
 const statusDiv = document.getElementById('status') as HTMLDivElement;
 
@@ -42,6 +50,30 @@ presetSelect.addEventListener('change', () => {
 nSlider.addEventListener('input', () => { nVal.textContent = nSlider.value; });
 kmaxSlider.addEventListener('input', () => { kmaxVal.textContent = kmaxSlider.value; });
 epsSlider.addEventListener('input', () => { epsVal.textContent = parseFloat(epsSlider.value).toFixed(2); });
+knnSlider.addEventListener('input', () => {
+  knnVal.textContent = knnSlider.value;
+  // Enforce slider max ≤ knnmax
+  knnSlider.max = knnmaxSlider.value;
+});
+knnmaxSlider.addEventListener('input', () => {
+  knnmaxVal.textContent = knnmaxSlider.value;
+  // Clamp knn slider
+  knnSlider.max = knnmaxSlider.value;
+  if (parseInt(knnSlider.value) > parseInt(knnmaxSlider.value)) {
+    knnSlider.value = knnmaxSlider.value;
+    knnVal.textContent = knnmaxSlider.value;
+  }
+});
+
+// ── k-NN section visibility ────────────────────────────────────────────────────
+function updateKnnVisibility(): void {
+  const isKnn = scoreSelect.value === 'knn';
+  knnSection.style.display = isKnn ? '' : 'none';
+  knnSlider.disabled = knnAuto.checked;
+}
+scoreSelect.addEventListener('change', updateKnnVisibility);
+knnAuto.addEventListener('change', updateKnnVisibility);
+updateKnnVisibility();
 
 // ── Tab switching ─────────────────────────────────────────────────────────────
 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -52,9 +84,11 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     const tabId = (btn as HTMLElement).dataset['tab']!;
     const panel = document.getElementById(tabId)!;
     panel.classList.add('active');
-    // Resize any Plotly chart that was rendered while this panel was hidden
-    const plotDiv = panel.querySelector<HTMLElement>('.js-plotly-plot');
-    if (plotDiv) Plotly.Plots.resize(plotDiv);
+    // Wait for the browser to reflow the newly-visible panel before measuring.
+    requestAnimationFrame(() => {
+      const plotDiv = panel.querySelector<HTMLElement>('.js-plotly-plot');
+      if (plotDiv) Plotly.Plots.resize(plotDiv);
+    });
   });
 });
 
@@ -68,13 +102,11 @@ function setStatus(msg: string, isError = false): void {
 
 // ── Run button ────────────────────────────────────────────────────────────────
 runBtn.addEventListener('click', () => {
-  // Terminate any running worker
   if (currentWorker) {
     currentWorker.terminate();
     currentWorker = null;
   }
 
-  // Parse inputs
   const xLo = parseFloat(xLoInput.value);
   const xHi = parseFloat(xHiInput.value);
   if (isNaN(xLo) || isNaN(xHi) || xLo >= xHi) {
@@ -87,43 +119,43 @@ runBtn.addEventListener('click', () => {
   const coverage = parseFloat(epsSlider.value);
   const epsilon = parseFloat((1 - coverage).toFixed(4));
   const seed = parseInt(seedInput.value) || 0;
+  const scoreType = scoreSelect.value as ScoreType;
+  const knn = parseInt(knnSlider.value) || 1;
+  const knnMax = parseInt(knnmaxSlider.value) || 15;
+  const knnAutoVal = knnAuto.checked;
 
-  // Split editor into DGP body and optional quantile body
   const { dgpBody, quantileBody } = parseEditorCode(codeEditor.value);
 
-  // Validate and compile DGP
   let dgpFn: (x: number, rng: RNG) => number;
   try {
     dgpFn = makeDgpFn(dgpBody);
-    // Test it once
     dgpFn(xLo, new RNG(seed));
   } catch (e) {
     setStatus(`DGP error: ${e instanceof Error ? e.message : String(e)}`, true);
     return;
   }
 
-  // Compile optional true-quantile function
   let trueQuantile: ((x: number, p: number) => number) | null = null;
   try {
     trueQuantile = makeQuantileFn(quantileBody);
   } catch {
-    // ignore quantile errors — oracle overlay simply won't appear
+    // oracle overlay simply won't appear
   }
 
-  // Generate data
   const rng = new RNG(seed);
   const rawX: number[] = [];
   for (let i = 0; i < n; i++) rawX.push(rng.uniform(xLo, xHi));
   rawX.sort((a, b) => a - b);
   const yArr: number[] = rawX.map(xi => dgpFn(xi, rng));
 
-  const params: RunParams = { x: rawX, y: yArr, Kmax, epsilon, seed };
+  const params: RunParams = {
+    x: rawX, y: yArr, Kmax, epsilon, seed,
+    scoreType, knn, knnMax, knnAuto: knnAutoVal,
+  };
 
-  // Disable run button
   runBtn.disabled = true;
   setStatus('[1/4] Starting computation…');
 
-  // Spawn worker
   const worker = new Worker(new URL('./worker/compute.worker.ts', import.meta.url), {
     type: 'module',
   });
@@ -172,9 +204,21 @@ function handleResult(
   plotPvalue(result, 'pvalue');
   plotFan(result, 'fan', trueQuantile);
   plotCoverage(result, 'coverage', dgpFn, xLo, xHi, seed);
+  plotKnnSelect(result, 'knnselect');
+
+  // Plotly can't measure containers that are hidden (display:none tabs).
+  // One resize pass after all plots are drawn fixes initial sizing.
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+
+  // Sync k-NN slider to CV result when auto is on
+  if (result.scoreType === 'knn' && knnAuto.checked) {
+    knnSlider.value = String(result.knnStar);
+    knnVal.textContent = String(result.knnStar);
+  }
 
   const sizes = result.bins.map(b => b.size).join(' / ');
-  setStatus(`Done — K* = ${result.Kstar}, bin sizes: ${sizes}`);
+  const scoreLabel = result.scoreType === 'knn' ? `k-NN (k=${result.knn})` : 'CRPS';
+  setStatus(`Done — K* = ${result.Kstar}, bin sizes: ${sizes}, score: ${scoreLabel}`);
 }
 
 function clearPlaceholders(): void {
