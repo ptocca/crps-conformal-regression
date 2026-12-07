@@ -121,3 +121,8 @@ uv run python save_figures.py                  # All figures in figures/
 ## License
 
 The code is released under the [MIT License](LICENSE).
+
+The paper — `CRPS_Conformal_Regression.tex`, `CRPS_Conformal_Regression.pdf`, `references.bib`
+and the figures in `figures/` — is licensed under the
+[Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/),
+the same licence as the [arXiv version](https://arxiv.org/abs/2603.22000).
